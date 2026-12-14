@@ -2,7 +2,7 @@
 
 use std::cmp::Ordering;
 use std::collections::HashMap;
-use std::collections::hash_map::{Entry, Keys};
+use std::collections::hash_map;
 use std::hash::Hash;
 use std::iter::{FromIterator, IntoIterator};
 use std::ops::{Add, AddAssign, Sub, SubAssign};
@@ -55,6 +55,23 @@ fn test_containment() {
     assert_eq!(Ordering::Equal, containment(&s1, &s3));
     assert_eq!(Ordering::Less, containment(&s3, &s1));
     assert_eq!(Ordering::Greater, containment(&s2, &s4));
+}
+
+/// [Iterator] for returning counted elements from a [HashMultiSet].
+pub struct CountedElements<'a, K>(hash_map::Iter<'a, K, usize>);
+
+impl<'a, K> CountedElements<'a, K> {
+    fn new(iter: hash_map::Iter<'a, K, usize>) -> Self {
+        Self(iter)
+    }
+}
+
+impl<'a, K> Iterator for CountedElements<'a, K> {
+    type Item = (&'a K, usize);
+
+    fn next(&mut self) -> Option<Self::Item> {
+        self.0.next().map(|(elem, &count)| (elem, count))
+    }
 }
 
 impl<K> HashMultiSet<K>
@@ -121,8 +138,31 @@ where
     /// assert!(distinct.contains(&2));
     /// assert!(!distinct.contains(&3));
     /// ```
-    pub fn distinct_elements<'a>(&'a self) -> Keys<'a, K, usize> {
+    pub fn distinct_elements<'a>(&'a self) -> hash_map::Keys<'a, K, usize> {
         self.elem_counts.keys()
+    }
+
+    /// Returns a count tuple for each distinct element in the `HashMultiSet`.
+    ///
+    /// # Examples
+    ///
+    /// A `HashMultiSet` from `vec!['a', 'a', 'b']` has 2 distinct elements,
+    /// one of which appears twice.
+    ///
+    /// ```
+    /// use multiset::HashMultiSet;
+    /// use std::collections::HashSet;
+    /// use std::iter::FromIterator;
+    ///
+    /// let multiset: HashMultiSet<char> =
+    ///     FromIterator::from_iter(vec!['a','a','b']);
+    /// let contents: HashSet<(&char, usize)> =
+    ///     multiset.counted_elements().collect();
+    /// assert!(contents.contains(&(&'a', 2)));
+    /// assert!(contents.contains(&(&'b', 1)));
+    /// ```
+    pub fn counted_elements<'a>(&'a self) -> CountedElements<'a, K> {
+        CountedElements::new(self.elem_counts.iter())
     }
 
     /// Inserts an element.
@@ -159,10 +199,10 @@ where
     /// ```
     pub fn insert_times(&mut self, val: K, n: usize) {
         match self.elem_counts.entry(val) {
-            Entry::Vacant(view) => {
+            hash_map::Entry::Vacant(view) => {
                 view.insert(n);
             }
-            Entry::Occupied(mut view) => {
+            hash_map::Entry::Occupied(mut view) => {
                 let v = view.get_mut();
                 *v += n;
             }
@@ -212,8 +252,8 @@ where
     /// ```
     pub fn remove_times(&mut self, val: K, n: usize) {
         match self.elem_counts.entry(val) {
-            Entry::Vacant(_) => (),
-            Entry::Occupied(mut view) => {
+            hash_map::Entry::Vacant(_) => (),
+            hash_map::Entry::Occupied(mut view) => {
                 let v = *view.get();
                 if v > n {
                     let v = view.get_mut();
@@ -242,8 +282,8 @@ where
     /// ```
     pub fn remove_all(&mut self, val: K) {
         match self.elem_counts.entry(val) {
-            Entry::Vacant(_) => (),
-            Entry::Occupied(view) => {
+            hash_map::Entry::Vacant(_) => (),
+            hash_map::Entry::Occupied(view) => {
                 let _ = view.remove_entry();
             }
         }
@@ -595,6 +635,39 @@ where
         let mut multiset: HashMultiSet<A> = HashMultiSet::new();
         for elem in iterable.into_iter() {
             multiset.insert(elem);
+        }
+        multiset
+    }
+}
+
+impl<A> FromIterator<(A, usize)> for HashMultiSet<A>
+where
+    A: Eq + Hash,
+{
+    /// Creates a new `HashMultiSet` from counted elements in an iterable.
+    ///
+    /// # Examples
+    ///
+    /// Counted occurrences of each `char` in `"hello world"`:
+    ///
+    /// ```
+    /// use multiset::HashMultiSet;
+    /// use std::iter::FromIterator;
+    ///
+    /// let vals = vec!['h','e','l','l','o',' ','w','o','r','l','d'];
+    /// let set1: HashMultiSet<char> = FromIterator::from_iter(vals);
+    /// let tuples = vec![('h', 1), ('e', 1), ('l', 3), ('o', 2),
+    ///                   (' ', 1), ('w', 1), ('r', 1), ('d', 1)];
+    /// let set2: HashMultiSet<char> = FromIterator::from_iter(tuples);
+    /// assert_eq!(set1, set2);
+    /// ```
+    fn from_iter<T>(iterable: T) -> HashMultiSet<A>
+    where
+        T: IntoIterator<Item = (A, usize)>,
+    {
+        let mut multiset: HashMultiSet<A> = HashMultiSet::new();
+        for (elem, count) in iterable.into_iter() {
+            multiset.elem_counts.insert(elem, count);
         }
         multiset
     }
