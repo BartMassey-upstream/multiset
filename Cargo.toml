@@ -1,6 +1,7 @@
 [package]
 name = "multiset"
-version = "0.0.7"
+version = "0.0.8"
+edition = "2024"
 repository = "https://github.com/jmitchell/multiset"
 description = "Multisets/bags"
 keywords = ["multiset","bag","data-structure","collection","count"]

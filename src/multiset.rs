@@ -1,55 +1,54 @@
 #![warn(missing_docs)]
 
-use std::collections::{HashMap};
-use std::collections::hash_map::{Entry,Keys};
-use std::hash::{Hash};
-use std::iter::{FromIterator,IntoIterator};
-use std::ops::{Add, AddAssign, Sub, SubAssign};
 use std::cmp::Ordering;
+use std::collections::HashMap;
+use std::collections::hash_map::{Entry, Keys};
+use std::hash::Hash;
+use std::iter::{FromIterator, IntoIterator};
+use std::ops::{Add, AddAssign, Sub, SubAssign};
 
 /// A hash-based multiset.
 #[derive(Clone, Debug)]
-pub struct HashMultiSet<K>
-{
-    elem_counts: HashMap<K, usize>
+pub struct HashMultiSet<K> {
+    elem_counts: HashMap<K, usize>,
 }
 
 /// Test the degree to which the RHS is contained by the LHS.
 /// * A result of `Equal` means that the LHS exactly
-/// matches on all RHS elements.
+///   matches on all RHS elements.
 /// * A result of `Greater` means that the LHS contains
-/// all present RHS elements and overcontains at least one.
+///   all present RHS elements and overcontains at least one.
 /// * A result of `Less` means only that the containment
-/// does not hold.
-fn containment<T>(lhs: &HashMultiSet<T>,
-                  rhs: &HashMultiSet<T>) -> Ordering
-    where T: Eq + Hash
+///   does not hold.
+fn containment<T>(lhs: &HashMultiSet<T>, rhs: &HashMultiSet<T>) -> Ordering
+where
+    T: Eq + Hash,
 {
     let mut result = Ordering::Equal;
     for val in rhs.distinct_elements() {
-        let nlhs = match lhs.elem_counts.get(&val) {
+        let nlhs = match lhs.elem_counts.get(val) {
             None => 0,
-            Some(np) => *np
+            Some(np) => *np,
         };
         if nlhs == 0 {
             return Ordering::Less;
         };
-        let nrhs = *rhs.elem_counts.get(&val).unwrap();
+        let nrhs = *rhs.elem_counts.get(val).unwrap();
         if nrhs > nlhs {
             return Ordering::Less;
         } else if nrhs < nlhs {
             result = Ordering::Greater;
         };
-    };
+    }
     result
 }
 
 #[test]
 fn test_containment() {
-    let s1: HashMultiSet<isize> = FromIterator::from_iter(vec![1,2,3]);
-    let s2: HashMultiSet<isize> = FromIterator::from_iter(vec![1,1,4]);
-    let s3: HashMultiSet<isize> = FromIterator::from_iter(vec![2,3]);
-    let s4: HashMultiSet<isize> = FromIterator::from_iter(vec![1,4]);
+    let s1: HashMultiSet<isize> = FromIterator::from_iter(vec![1, 2, 3]);
+    let s2: HashMultiSet<isize> = FromIterator::from_iter(vec![1, 1, 4]);
+    let s3: HashMultiSet<isize> = FromIterator::from_iter(vec![2, 3]);
+    let s4: HashMultiSet<isize> = FromIterator::from_iter(vec![1, 4]);
     assert_eq!(Ordering::Equal, containment(&s1, &s1));
     assert_eq!(Ordering::Less, containment(&s1, &s2));
     assert_eq!(Ordering::Less, containment(&s2, &s1));
@@ -58,8 +57,9 @@ fn test_containment() {
     assert_eq!(Ordering::Greater, containment(&s2, &s4));
 }
 
-impl<K> HashMultiSet<K> where
-    K: Eq + Hash
+impl<K> HashMultiSet<K>
+where
+    K: Eq + Hash,
 {
     /// Creates a new empty `HashMultiSet`.
     ///
@@ -71,7 +71,9 @@ impl<K> HashMultiSet<K> where
     /// let multiset: HashMultiSet<char> = HashMultiSet::new();
     /// ```
     pub fn new() -> Self {
-        HashMultiSet { elem_counts: HashMap::new() }
+        HashMultiSet {
+            elem_counts: HashMap::new(),
+        }
     }
 
     /// Counts all the elements, including each duplicate.
@@ -97,9 +99,7 @@ impl<K> HashMultiSet<K> where
     /// assert_eq!(3, multiset.total_elements());
     /// ```
     pub fn total_elements(&self) -> usize {
-        self.elem_counts
-            .values()
-            .fold(0, |a,b| a + *b)
+        self.elem_counts.values().fold(0, |a, b| a + *b)
     }
 
     /// Returns all the distinct elements in the `HashMultiSet`.
@@ -122,8 +122,7 @@ impl<K> HashMultiSet<K> where
     /// assert!(!distinct.contains(&3));
     /// ```
     pub fn distinct_elements<'a>(&'a self) -> Keys<'a, K, usize> {
-        self.elem_counts
-            .keys()
+        self.elem_counts.keys()
     }
 
     /// Inserts an element.
@@ -162,11 +161,11 @@ impl<K> HashMultiSet<K> where
         match self.elem_counts.entry(val) {
             Entry::Vacant(view) => {
                 view.insert(n);
-            },
+            }
             Entry::Occupied(mut view) => {
                 let v = view.get_mut();
                 *v += n;
-            },
+            }
         }
     }
 
@@ -222,7 +221,7 @@ impl<K> HashMultiSet<K> where
                 } else {
                     let _ = view.remove_entry();
                 };
-            },
+            }
         }
     }
 
@@ -246,7 +245,7 @@ impl<K> HashMultiSet<K> where
             Entry::Vacant(_) => (),
             Entry::Occupied(view) => {
                 let _ = view.remove_entry();
-            },
+            }
         }
     }
 
@@ -266,9 +265,7 @@ impl<K> HashMultiSet<K> where
     /// assert_eq!(1, multiset.count_of(1));
     /// ```
     pub fn count_of(&self, val: K) -> usize {
-        self.elem_counts
-            .get(&val)
-            .map_or(0, |x| *x)
+        self.elem_counts.get(&val).map_or(0, |x| *x)
     }
     /// MultiSets are partial-ordered by containment: if
     /// they are equal, they are `Equal`; if one is a proper
@@ -297,20 +294,16 @@ impl<K> HashMultiSet<K> where
     /// ```
     pub fn partial_cmp(&self, other: &HashMultiSet<K>) -> Option<Ordering> {
         match containment(self, other) {
-            Ordering::Less => {
-                match containment(other, self) {
-                    Ordering::Less => None,
-                    _ => Some(Ordering::Less)
-                }
+            Ordering::Less => match containment(other, self) {
+                Ordering::Less => None,
+                _ => Some(Ordering::Less),
             },
-            Ordering::Equal => {
-                match containment(other, self) {
-                    Ordering::Less => Some(Ordering::Greater),
-                    Ordering::Equal => Some(Ordering::Equal),
-                    Ordering::Greater => panic!("=> ordering observed")
-                }
+            Ordering::Equal => match containment(other, self) {
+                Ordering::Less => Some(Ordering::Greater),
+                Ordering::Equal => Some(Ordering::Equal),
+                Ordering::Greater => panic!("=> ordering observed"),
             },
-            Ordering::Greater => Some(Ordering::Greater)
+            Ordering::Greater => Some(Ordering::Greater),
         }
     }
 
@@ -361,25 +354,36 @@ impl<K> HashMultiSet<K> where
     }
 }
 
+impl<K> Default for HashMultiSet<K>
+where
+    K: Eq + Hash,
+{
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl<T> AsRef<HashMultiSet<T>> for HashMultiSet<T> {
     fn as_ref(&self) -> &Self {
         self
     }
 }
 
-impl<T, U> Add<U> for HashMultiSet<T> where
+impl<T, U> Add<U> for HashMultiSet<T>
+where
     T: Eq + Hash + Clone,
-    U: AsRef<HashMultiSet<T>>
+    U: AsRef<HashMultiSet<T>>,
 {
     type Output = HashMultiSet<T>;
-    fn add(self, rhs: U) ->  HashMultiSet<T> {
+    fn add(self, rhs: U) -> HashMultiSet<T> {
         &self + rhs.as_ref()
     }
 }
 
-impl<'a, T, U> Add<U> for &'a HashMultiSet<T> where
+impl<T, U> Add<U> for &HashMultiSet<T>
+where
     T: Eq + Hash + Clone,
-    U: AsRef<HashMultiSet<T>>
+    U: AsRef<HashMultiSet<T>>,
 {
     type Output = HashMultiSet<T>;
 
@@ -401,7 +405,7 @@ impl<'a, T, U> Add<U> for &'a HashMultiSet<T> where
     /// assert_eq!(1, combined.count_of(4));
     /// assert_eq!(0, combined.count_of(5));
     /// ```
-    fn add(self, rhs: U) ->  HashMultiSet<T> {
+    fn add(self, rhs: U) -> HashMultiSet<T> {
         let rhs = rhs.as_ref();
         let mut ret: HashMultiSet<T> = HashMultiSet::new();
         for val in self.distinct_elements() {
@@ -416,9 +420,10 @@ impl<'a, T, U> Add<U> for &'a HashMultiSet<T> where
     }
 }
 
-impl<T, U> AddAssign<U> for HashMultiSet<T> where
+impl<T, U> AddAssign<U> for HashMultiSet<T>
+where
     T: Eq + Hash + Clone,
-    U: AsRef<HashMultiSet<T>>
+    U: AsRef<HashMultiSet<T>>,
 {
     /// Insert the elements of one `HashMultiSet` into another.
     ///
@@ -446,19 +451,21 @@ impl<T, U> AddAssign<U> for HashMultiSet<T> where
     }
 }
 
-impl<T, U> Sub<U> for HashMultiSet<T> where
+impl<T, U> Sub<U> for HashMultiSet<T>
+where
     T: Eq + Hash + Clone,
-    U: AsRef<HashMultiSet<T>>
+    U: AsRef<HashMultiSet<T>>,
 {
     type Output = HashMultiSet<T>;
-    fn sub(self, rhs: U) ->  HashMultiSet<T> {
+    fn sub(self, rhs: U) -> HashMultiSet<T> {
         &self - rhs.as_ref()
     }
 }
 
-impl<'a, T, U> Sub<U> for &'a HashMultiSet<T> where
+impl<T, U> Sub<U> for &HashMultiSet<T>
+where
     T: Eq + Hash + Clone,
-    U: AsRef<HashMultiSet<T>>
+    U: AsRef<HashMultiSet<T>>,
 {
     type Output = HashMultiSet<T>;
 
@@ -481,7 +488,7 @@ impl<'a, T, U> Sub<U> for &'a HashMultiSet<T> where
     /// assert_eq!(1, combined.count_of(3));
     /// assert_eq!(0, combined.count_of(4));
     /// ```
-    fn sub(self, rhs: U) ->  HashMultiSet<T> {
+    fn sub(self, rhs: U) -> HashMultiSet<T> {
         let rhs = rhs.as_ref();
         let mut ret = self.clone();
         for val in rhs.distinct_elements() {
@@ -492,9 +499,10 @@ impl<'a, T, U> Sub<U> for &'a HashMultiSet<T> where
     }
 }
 
-impl<T, U> SubAssign<U> for HashMultiSet<T> where
+impl<T, U> SubAssign<U> for HashMultiSet<T>
+where
     T: Eq + Hash + Clone,
-    U: AsRef<HashMultiSet<T>>
+    U: AsRef<HashMultiSet<T>>,
 {
     /// Remove the elements of one `HashMultiSet` from another
     /// using `-`.
@@ -522,9 +530,9 @@ impl<T, U> SubAssign<U> for HashMultiSet<T> where
     }
 }
 
-
-impl<T> PartialEq for HashMultiSet<T> where
-    T: Eq + Hash + Clone
+impl<T> PartialEq for HashMultiSet<T>
+where
+    T: Eq + Hash + Clone,
 {
     /// The obvious definition of equality: exactly the
     /// same number of the same elements.
@@ -548,20 +556,21 @@ impl<T> PartialEq for HashMultiSet<T> where
             if self.count_of(val.clone()) != other.count_of(val.clone()) {
                 return false;
             };
-        };
+        }
         for val in other.distinct_elements() {
             if self.count_of(val.clone()) != other.count_of(val.clone()) {
                 return false;
             };
-        };
+        }
         true
     }
 }
 
-impl <T> Eq for HashMultiSet<T> where T: Eq + Hash + Clone {}
+impl<T> Eq for HashMultiSet<T> where T: Eq + Hash + Clone {}
 
-impl<A> FromIterator<A> for HashMultiSet<A> where
-    A: Eq + Hash
+impl<A> FromIterator<A> for HashMultiSet<A>
+where
+    A: Eq + Hash,
 {
     /// Creates a new `HashMultiSet` from the elements in an iterable.
     ///
@@ -579,8 +588,9 @@ impl<A> FromIterator<A> for HashMultiSet<A> where
     /// assert_eq!(3, multiset.count_of('l'));
     /// assert_eq!(0, multiset.count_of('z'));
     /// ```
-    fn from_iter<T>(iterable: T) -> HashMultiSet<A> where
-        T: IntoIterator<Item=A>
+    fn from_iter<T>(iterable: T) -> HashMultiSet<A>
+    where
+        T: IntoIterator<Item = A>,
     {
         let mut multiset: HashMultiSet<A> = HashMultiSet::new();
         for elem in iterable.into_iter() {
